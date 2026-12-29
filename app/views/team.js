@@ -35,9 +35,9 @@ export function Team({ s, Topbar }) {
   ${editing ? html`<${PersonEditor} p=${editing} onClose=${() => setEditing(null)} />` : null}`;
 }
 
-function PersonEditor({ p, onClose }) {
+export function PersonEditor({ p, onClose }) {
   const isNew = !p.id;
-  const [f, setF] = useState({ id: p.id || '', name: p.name || '', github: p.github || hub.state.user?.login || '', role: p.role || '', focus: p.focus || '', color: p.color || '#6366f1' });
+  const [f, setF] = useState({ id: p.id || '', name: p.name || (isNew ? hub.state.user?.name || '' : ''), github: p.github || hub.state.user?.login || '', role: p.role || '', focus: p.focus || '', color: p.color || '#6366f1' });
   const up = (k) => (x) => setF({ ...f, [k]: x });
   const submit = async () => {
     if (isNew) { const id = slugify(f.id || f.name).replace(/-/g, ''); await createItem('people', { ...f, id }, `people: add ${id}`); }

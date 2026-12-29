@@ -1,7 +1,7 @@
 // App shell: routing, sidebar, top bar, command palette, sign-in.
 import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js';
 import cfg from './config.js';
-import { hub, boot, signIn, signOut, refresh, getMe, setMe, applyTheme, theme } from './store.js';
+import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme } from './store.js';
 import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js';
 import { Overview } from './views/overview.js';
 import { Tasks } from './views/tasks.js';
@@ -10,7 +10,7 @@ import { Directions } from './views/directions.js';
 import { Decisions } from './views/decisions.js';
 import { Docs } from './views/docs.js';
 import { Roadmap } from './views/roadmap.js';
-import { Team } from './views/team.js';
+import { Team, PersonEditor } from './views/team.js';
 import { Resources } from './views/resources.js';
 
 function useHub() {
@@ -169,10 +169,20 @@ function SignIn({ s }) {
 }
 
 function PickMe({ s }) {
-  if (!s.db.people.length || getMe()) return null;
-  return html`<div class="banner info"><${Icon} name="users" /> Which teammate are you?
-    ${s.db.people.map((p) => html`<button class="btn sm" onClick=${() => setMe(p.id)}><${Avatar} person=${p} size=${18} /> ${p.name}</button>`)}
-    <span class="muted small">(or set your GitHub username on the People page)</span></div>`;
+  const [adding, setAdding] = useState(false);
+  if (getMe() || s.mode === 'local' && !s.db.people.length) return null;
+  const login = s.user?.login;
+  const free = s.db.people.filter((p) => !p.github);
+  const pick = async (p) => {
+    setMe(p.id);
+    if (login && !p.github) await updateItem(p, (o) => { o.github = login; }, `people: link ${p.id} to @${login}`, 'Linked to your GitHub account');
+  };
+  return html`<div class="banner info"><${Icon} name="users" />
+    ${login ? html`Signed in as <b>@${login}</b>, but not on the team list yet.` : 'Which teammate are you?'}
+    ${free.length ? html`<span class="muted small">This is me:</span>` : null}
+    ${free.map((p) => html`<button class="btn sm" onClick=${() => pick(p)}><${Avatar} person=${p} size=${18} /> ${p.name}</button>`)}
+    ${login ? html`<button class="btn sm primary" onClick=${() => setAdding(true)}><${Icon} name="plus" /> Add me to the team</button>` : null}
+    ${adding ? html`<${PersonEditor} p=${{}} onClose=${() => setAdding(false)} />` : null}</div>`;
 }
 
 // ---------------------------------------------------------------- app
