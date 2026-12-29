@@ -155,7 +155,7 @@ function SignIn({ s }) {
       <ol class="steps">
         <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">GitHub → Fine-grained token</a>.</li>
         <li>Resource owner: <b>${cfg.owner}</b>. Repository access: only <b>${cfg.repo}</b>.</li>
-        <li>Permissions → Repository → <b>Contents: Read and write</b>. Generate and copy.</li>
+        <li>Permissions → Repository permissions → <b>Add permissions</b> → <b>Contents</b>, set access to <b>Read and write</b>. Generate and copy.</li>
       </ol>
       <div class="field"><label>Personal access token</label>
         <input class="input" type="password" autocomplete="off" placeholder="github_pat_…" value=${tok} onInput=${(e) => setTok(e.target.value)} /></div>

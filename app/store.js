@@ -207,10 +207,21 @@ async function loadGithub({ quiet } = {}) {
     saveCache();
     loadCommits();
   } catch (e) {
-    if (!quiet) set({ phase: hub.state.phase === 'ready' ? 'ready' : 'error', error: e.message });
-    toast(e.message, 'error');
-    if (e.status === 401) signOut();
+    const msg = explain(e);
+    if (e.status === 401 || /not accessible by personal access token|cannot see/i.test(e.message)) {
+      signOut(); set({ error: msg }); return;
+    }
+    if (!quiet) set({ phase: hub.state.phase === 'ready' ? 'ready' : 'error', error: msg });
+    toast(msg, 'error');
   } finally { set({ busy: hub.state.busy - 1 }); }
+}
+function explain(e) {
+  const m = [...new Set(String(e.message).split('; '))].join('; ');
+  if (/not accessible by personal access token/i.test(m))
+    return `Your token can see ${cfg.owner}/${cfg.repo} but not its files. On GitHub, edit the token → Repository permissions → set "Contents" to "Read and write" (click "Add permissions" if the list is empty), save, then sign in again. If the token shows "pending", an org owner must approve it first.`;
+  if (/cannot see/i.test(m))
+    return `This token cannot see ${cfg.owner}/${cfg.repo}. Make sure the token's resource owner is ${cfg.owner} and the repository ${cfg.repo} is selected; if it shows "pending", an org owner must approve it.`;
+  return m;
 }
 async function loadCommits() {
   if (hub.state.mode !== 'github') return;
