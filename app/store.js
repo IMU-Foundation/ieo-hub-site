@@ -3,7 +3,7 @@
 import cfg from './config.js';
 
 const API = 'https://api.github.com';
-const LS = { token: 'ieohub.token', me: 'ieohub.me', cache: 'ieohub.cache.v1', theme: 'ieohub.theme' };
+const LS = { token: 'ieohub.token', oauth: 'ieohub.oauth', me: 'ieohub.me', cache: 'ieohub.cache.v1', theme: 'ieohub.theme' };
 
 export const COLLECTIONS = {
   people: 'data/people',
@@ -140,9 +140,58 @@ function buildDb(files) {
 const rebuild = () => { const { db, errors } = buildDb(hub.state.files); set({ db, errors }); };
 export const find = (kind, id) => hub.state.db.index?.[`${kind}:${id}`];
 
+// ---------------------------------------------------------------- GitHub sign-in (GitHub App user tokens)
+// The browser cannot exchange the OAuth code itself (no CORS, needs the client secret), so a tiny
+// worker (auth-worker/) does the exchange and refresh. Tokens are short-lived (8 h) and refreshed.
+export const oauthEnabled = !!(cfg.oauth && cfg.oauth.clientId && cfg.oauth.exchangeUrl);
+const redirectUri = () => location.origin + location.pathname;
+let oauthSession = null;           // {access_token, refresh_token, expires_at, refresh_expires_at, remember}
+function saveOauth(sess) {
+  oauthSession = sess;
+  localStorage.removeItem(LS.oauth); sessionStorage.removeItem(LS.oauth);
+  if (sess) (sess.remember ? localStorage : sessionStorage).setItem(LS.oauth, JSON.stringify(sess));
+}
+function sessFrom(j, remember) {
+  if (!j || !j.access_token) throw new Error(j && (j.error_description || j.error) || 'GitHub sign-in failed.');
+  const now = Date.now();
+  return { access_token: j.access_token, refresh_token: j.refresh_token || null,
+    expires_at: j.expires_in ? now + j.expires_in * 1000 : null,
+    refresh_expires_at: j.refresh_token_expires_in ? now + j.refresh_token_expires_in * 1000 : null, remember };
+}
+async function exchange(path, body) {
+  const r = await fetch(cfg.oauth.exchangeUrl.replace(/\/$/, '') + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({ error: `Sign-in service returned ${r.status}` }));
+}
+export function startOAuth(remember = true) {
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem('ieohub.oauth.state', JSON.stringify({ state, remember, back: location.hash }));
+  const q = new URLSearchParams({ client_id: cfg.oauth.clientId, redirect_uri: redirectUri(), state });
+  location.assign(`https://github.com/login/oauth/authorize?${q}`);
+}
+let refreshing = null;
+async function refreshOauth() {
+  if (!oauthSession?.refresh_token) throw Object.assign(new Error('Your GitHub session expired. Sign in again.'), { status: 401 });
+  refreshing ||= exchange('/refresh', { refresh_token: oauthSession.refresh_token })
+    .then((j) => { const s = sessFrom(j, oauthSession.remember); saveOauth(s); hub.state.token = s.access_token; })
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function ensureFresh() {
+  if (oauthSession?.expires_at && oauthSession.expires_at - Date.now() < 5 * 60 * 1000) await refreshOauth();
+}
+async function authed(doFetch) {
+  await ensureFresh();
+  let r = await doFetch();
+  if (r.status === 401 && oauthSession?.refresh_token) {
+    try { await refreshOauth(); r = await doFetch(); } catch {}
+  }
+  return r;
+}
+
 // ---------------------------------------------------------------- GitHub API
 async function rest(method, path, body, extraHeaders = {}) {
-  const r = await fetch(API + path, {
+  const r = await authed(() => fetch(API + path, {
     method,
     headers: {
       Authorization: `Bearer ${hub.state.token}`,
@@ -153,7 +202,7 @@ async function rest(method, path, body, extraHeaders = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
-  });
+  }));
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).message || msg; } catch {}
@@ -162,11 +211,11 @@ async function rest(method, path, body, extraHeaders = {}) {
   return r;
 }
 async function gql(query, variables = {}) {
-  const r = await fetch(API + '/graphql', {
+  const r = await authed(() => fetch(API + '/graphql', {
     method: 'POST',
     headers: { Authorization: `Bearer ${hub.state.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
-  });
+  }));
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.errors) {
     const e = new Error(j.errors?.map((x) => x.message).join('; ') || `GitHub ${r.status}: ${j.message || r.statusText}`);
@@ -219,6 +268,8 @@ function explain(e) {
   const m = [...new Set(String(e.message).split('; '))].join('; ');
   if (/not accessible by personal access token/i.test(m))
     return `Your token can see ${cfg.owner}/${cfg.repo} but not its files. On GitHub, edit the token → Repository permissions → set "Contents" to "Read and write" (click "Add permissions" if the list is empty), save, then sign in again. If the token shows "pending", an org owner must approve it first.`;
+  if (oauthSession && /cannot see|not accessible/i.test(m))
+    return `Signed in, but you don't have access to ${cfg.owner}/${cfg.repo}. Ask a project lead to add you to the repository (and make sure the IEO Hub app is installed on it).`;
   if (/cannot see/i.test(m))
     return `This token cannot see ${cfg.owner}/${cfg.repo}. Make sure the token's resource owner is ${cfg.owner} and the repository ${cfg.repo} is selected; if it shows "pending", an org owner must approve it.`;
   return m;
@@ -263,6 +314,29 @@ function startPolling() {
 // ---------------------------------------------------------------- session
 export async function boot() {
   applyTheme(localStorage.getItem(LS.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  // returning from GitHub's authorize page
+  const qs = new URLSearchParams(location.search);
+  if (oauthEnabled && (qs.get('code') || qs.get('error'))) {
+    const saved = JSON.parse(sessionStorage.getItem('ieohub.oauth.state') || 'null');
+    sessionStorage.removeItem('ieohub.oauth.state');
+    history.replaceState(null, '', redirectUri() + (saved?.back || ''));
+    if (qs.get('error')) { set({ phase: 'signin', error: qs.get('error_description') || 'GitHub sign-in was cancelled.' }); return; }
+    if (!saved || saved.state !== qs.get('state')) { set({ phase: 'signin', error: 'Sign-in check failed (state mismatch). Please try again.' }); return; }
+    set({ phase: 'loading' });
+    try {
+      const sess = sessFrom(await exchange('/token', { code: qs.get('code') }), saved.remember);
+      saveOauth(sess);
+      return startGithub(sess.access_token);
+    } catch (e) { set({ phase: 'signin', error: e.message }); return; }
+  }
+  const o = localStorage.getItem(LS.oauth) || sessionStorage.getItem(LS.oauth);
+  if (o) {
+    try {
+      const sess = JSON.parse(o);
+      if (!sess.refresh_expires_at || sess.refresh_expires_at > Date.now()) { oauthSession = sess; return startGithub(sess.access_token, { fromBoot: true }); }
+    } catch {}
+    saveOauth(null);
+  }
   const token = localStorage.getItem(LS.token) || sessionStorage.getItem(LS.token);
   if (token) return startGithub(token, { fromBoot: true });
   if (window.__HUB_SNAPSHOT__) return startLocal();
@@ -286,7 +360,7 @@ async function startGithub(token, { user, fromBoot } = {}) {
   if (fromBoot) loadCache();
   if (!user) {
     try { user = await (await rest('GET', '/user')).json(); }
-    catch (e) { if (e.status === 401) { signOut(); set({ error: 'Your saved token expired. Paste a new one.' }); return; } }
+    catch (e) { if (e.status === 401) { signOut(); set({ error: oauthEnabled ? 'Your session expired. Sign in again.' : 'Your saved token expired. Paste a new one.' }); return; } }
   }
   set({ user: user ? { login: user.login, avatar_url: user.avatar_url, name: user.name } : null });
   await loadGithub();
@@ -302,7 +376,7 @@ function startLocal() {
   set({ mode: 'local', db, errors, phase: 'ready', syncedAt: new Date(snap.generated || Date.now()) });
 }
 export function signOut() {
-  localStorage.removeItem(LS.token); sessionStorage.removeItem(LS.token); localStorage.removeItem(LS.cache);
+  localStorage.removeItem(LS.token); sessionStorage.removeItem(LS.token); localStorage.removeItem(LS.cache); saveOauth(null);
   clearInterval(pollTimer);
   hub.state.files = new Map();
   set({ token: null, user: null, mode: null, phase: 'signin', db: emptyDb(), commits: [] });

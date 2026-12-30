@@ -1,7 +1,7 @@
 // App shell: routing, sidebar, top bar, command palette, sign-in.
 import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js';
 import cfg from './config.js';
-import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme } from './store.js';
+import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme, oauthEnabled, startOAuth } from './store.js';
 import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js';
 import { Overview } from './views/overview.js';
 import { Tasks } from './views/tasks.js';
@@ -136,6 +136,7 @@ function SignIn({ s }) {
   const [tok, setTok] = useState('');
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showToken, setShowToken] = useState(false);
   const repo = `${cfg.owner}/${cfg.repo}`;
   return html`<div class="signin">
     <div class="signin-art">
@@ -149,8 +150,17 @@ function SignIn({ s }) {
         <div><b>Exploration map</b>Architectures, heads, data mixes: tried, kept, rejected.</div>
         <div><b>Agent handoffs</b>Personal and shared folders your agent reads.</div>
       </div></div>
-    <div class="signin-form"><form class="box" onSubmit=${async (e) => { e.preventDefault(); setBusy(true); await signIn(tok, remember); setBusy(false); }}>
-      <div><h2>Sign in with GitHub</h2><p class="muted" style="margin:6px 0 0">The hub lives in the private repository <a href=${`https://github.com/${repo}`} target="_blank">${repo}</a>.
+    <div class="signin-form">${oauthEnabled && !showToken ? html`<div class="box">
+      <div><h2>Welcome</h2><p class="muted" style="margin:6px 0 0">Sign in with the GitHub account that has access to${' '}
+        <a href=${`https://github.com/${repo}`} target="_blank">${repo}</a>. Your edits become commits under your name.</p></div>
+      <button class="btn primary gh-btn" onClick=${() => startOAuth(remember)}><${Icon} name="github" size=${18} /> Sign in with GitHub</button>
+      <label class="row small" style="color:var(--text-2)"><input type="checkbox" class="check" checked=${remember} onChange=${(e) => setRemember(e.target.checked)} />
+        Keep me signed in on this device</label>
+      ${s.error ? html`<div class="err">${s.error}</div>` : null}
+      <p class="muted small" style="margin:0">No access yet? Ask a project lead to add your GitHub account to the repository.
+        · <a href="#" onClick=${(e) => { e.preventDefault(); setShowToken(true); }}>Use a personal access token instead</a></p>
+    </div>` : html`<form class="box" onSubmit=${async (e) => { e.preventDefault(); setBusy(true); await signIn(tok, remember); setBusy(false); }}>
+      <div><h2>Sign in with a token</h2><p class="muted" style="margin:6px 0 0">The hub lives in the private repository <a href=${`https://github.com/${repo}`} target="_blank">${repo}</a>.
         Your edits become commits under your GitHub account.</p></div>
       <ol class="steps">
         <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">GitHub → Fine-grained token</a>.</li>
@@ -164,8 +174,8 @@ function SignIn({ s }) {
       ${s.error ? html`<div class="err">${s.error}</div>` : null}
       <button class="btn primary" style="height:38px" disabled=${!tok.trim() || busy}>${busy ? 'Checking…' : 'Continue'}</button>
       <p class="muted small" style="margin:0">The token stays in this browser only and is sent only to api.github.com.
-        A classic token with the <span class="mono">repo</span> scope also works.</p>
-    </form></div></div>`;
+        ${oauthEnabled ? html`<a href="#" onClick=${(e) => { e.preventDefault(); setShowToken(false); }}>← Back to Sign in with GitHub</a>` : 'A classic token with the repo scope also works.'}</p>
+    </form>`}</div></div>`;
 }
 
 function PickMe({ s }) {

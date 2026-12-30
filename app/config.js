@@ -6,4 +6,7 @@ export default {
   title: 'IEO Hub',
   subtitle: 'Team workspace',
   pollSeconds: 60, // how often to check GitHub for teammates' changes
+  // "Sign in with GitHub": fill both after creating the GitHub App and deploying auth-worker/
+  // (see auth-worker/README.md). Leave empty to offer token sign-in only.
+  oauth: { clientId: '', exchangeUrl: '' },
 };
