@@ -119,6 +119,20 @@ export const PRIORITIES = [
   { id: 'P0', label: 'P0 · urgent' }, { id: 'P1', label: 'P1 · this week' },
   { id: 'P2', label: 'P2 · soon' }, { id: 'P3', label: 'P3 · someday' },
 ];
+// Four research areas (from the talk deck's next-steps slide) plus the paper/project work.
+export const AREAS = [
+  { id: 'inputs', label: 'Inputs & tokens', short: 'Inputs', color: '#0891b2', text: 'What the network sees: gravity, time encoding, joint pose, tokens, input ablations.' },
+  { id: 'model', label: 'Model & training', short: 'Model', color: '#7c3aed', text: 'Output head and anchor, loss, window length, network size and details.' },
+  { id: 'sim', label: 'Simulation data', short: 'Sim data', color: '#d97706', text: 'How much and which sim data: diversity, simulators, robot types, multi-robot training.' },
+  { id: 'eval', label: 'Evaluation & adaptation', short: 'Eval', color: '#059669', text: 'Baselines on the same data, fine-tuning and online adaptation, slippage, calibration.' },
+  { id: 'paper', label: 'Paper & project', short: 'Paper', color: '#64748b', text: 'Writing, release, data access, onboarding.' },
+];
+export const areaOf = (id) => AREAS.find((a) => a.id === id);
+export function AreaChip({ id, short }) {
+  const a = areaOf(id);
+  if (!a) return null;
+  return html`<span class="tag area" style=${{ '--c': a.color }}><i></i>${short ? a.short : a.label}</span>`;
+}
 export const HEADS = ['(a) End-to-end, raw input', '(b) End-to-end, kinematics input', '(c) Mixture',
   '(d) Product of experts', '(e) Residual', 'several (compared)', 'n/a'];
 export const RES_CATEGORIES = ['Slides', 'Code', 'Data', 'Cluster', 'Papers', 'Docs', 'Other'];

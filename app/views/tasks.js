@@ -1,7 +1,7 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import { hub, updateItem, createItem, deleteItem, getMe, today, nowIso, find, editUrl } from '../store.js';
 import { Icon, Avatar, Avatars, StatusPill, TASK_STATUS, PRIORITIES, fmtDate, ago, daysUntil, Md, MdEditor, Drawer, Modal, Confirm,
-  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu } from '../ui.js';
+  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu, AREAS, AreaChip, areaOf, vocab } from '../ui.js';
 
 const sortTasks = (a, b) => (a.priority || 'P9').localeCompare(b.priority || 'P9')
   || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.id).localeCompare(String(b.id));
@@ -9,11 +9,12 @@ const sortTasks = (a, b) => (a.priority || 'P9').localeCompare(b.priority || 'P9
 export function Tasks({ s, route, Topbar }) {
   const { db } = s;
   const q0 = route.query;
-  const [view, setView] = useState(localStorage.getItem('ieohub.taskview') || 'board');
+  const [view, setView] = useState(localStorage.getItem('ieohub.taskview') || 'areas');
   const [text, setText] = useState('');
   const [who, setWho] = useState(q0.get('who') || '');
   const [dir, setDir] = useState(q0.get('direction') || '');
   const [ms, setMs] = useState('');
+  const [area, setArea] = useState(q0.get('area') || '');
   const [showDone, setShowDone] = useState(true);
   const [creating, setCreating] = useState(q0.get('new') ? { status: 'todo' } : null);
   const [dragId, setDragId] = useState(null);
@@ -26,13 +27,14 @@ export function Tasks({ s, route, Topbar }) {
     if (who === '__me' ? !(t.assignees || []).includes(me?.id) : who === '__none' ? (t.assignees || []).length : who && !(t.assignees || []).includes(who)) return false;
     if (dir && t.direction !== dir) return false;
     if (ms && t.milestone !== ms) return false;
+    if (area && (t.area || '') !== area) return false;
     if (q0.get('status') && t.status !== q0.get('status')) return false;
     if (text) {
       const hay = `${t.id} ${t.title} ${t.description || ''}`.toLowerCase();
       if (!text.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
     }
     return true;
-  }), [db.tasks, who, dir, ms, text, q0.get('status'), me?.id]);
+  }), [db.tasks, who, dir, ms, area, text, q0.get('status'), me?.id]);
 
   const setStatus = (t, status) => t.status !== status && updateItem(t, (o) => { o.status = status; o.updated = today(); },
     `tasks: ${t.id} → ${status}`, `${t.id} moved to ${TASK_STATUS.find((x) => x.id === status).label}`);
@@ -44,9 +46,10 @@ export function Tasks({ s, route, Topbar }) {
   return html`
   <${Topbar} crumbs=${[{ label: 'Tasks', href: '#/tasks' }, ...(task ? [{ label: task.id }] : [])]} />
   <div class="page">
-    <div class="page-head"><div><h1>Tasks</h1><p>Who is doing what. Drag cards between columns to change status; click a card to edit.</p></div>
+    <div class="page-head"><div><h1>Tasks</h1><p>${view === 'areas' ? 'Tasks grouped into the four research areas plus paper work. Drag a card to move it to another area.' : 'Who is doing what. Drag cards between columns to change status; click a card to edit.'}</p></div>
       <span class="spacer"></span>
-      <div class="seg"><button class=${view === 'board' ? 'on' : ''} onClick=${() => setView('board')}><${Icon} name="tasks" size=${14} />Board</button>
+      <div class="seg"><button class=${view === 'areas' ? 'on' : ''} onClick=${() => setView('areas')}><${Icon} name="compass" size=${14} />Areas</button>
+        <button class=${view === 'board' ? 'on' : ''} onClick=${() => setView('board')}><${Icon} name="tasks" size=${14} />Status</button>
         <button class=${view === 'list' ? 'on' : ''} onClick=${() => setView('list')}><${Icon} name="list" size=${14} />List</button></div>
       <button class="btn primary" onClick=${() => setCreating({ status: 'todo' })}><${Icon} name="plus" />New task</button></div>
 
@@ -54,6 +57,7 @@ export function Tasks({ s, route, Topbar }) {
       <div class="search"><${Icon} name="search" size=${14} /><input class="input sm" placeholder="Filter tasks" value=${text} onInput=${(e) => setText(e.target.value)} /></div>
       <${Select} className="sm" value=${who} onChange=${setWho} placeholder="Everyone"
         options=${[...(me ? [{ id: '__me', label: 'Assigned to me' }] : []), { id: '__none', label: 'Unassigned' }, ...db.people.map((p) => ({ id: p.id, label: p.name || p.id }))]} />
+      <${Select} className="sm" value=${area} onChange=${setArea} placeholder="All areas" options=${AREAS.map((a) => ({ id: a.id, label: a.label }))} />
       <${Select} className="sm" value=${dir} onChange=${setDir} placeholder="All directions" options=${db.directions.map((d) => ({ id: d.id, label: d.title }))} />
       <${Select} className="sm" value=${ms} onChange=${setMs} placeholder="All milestones" options=${db.milestones.map((m) => ({ id: m.id, label: m.title }))} />
       <label class="row small" style="color:var(--text-2);margin-left:4px"><input type="checkbox" class="check" checked=${showDone} onChange=${(e) => setShowDone(e.target.checked)} />Show done</label>
@@ -61,7 +65,19 @@ export function Tasks({ s, route, Topbar }) {
       <span class="spacer"></span><span class="muted small">${filtered.length} tasks</span>
     </div>
 
-    ${view === 'board' ? html`<div class="board">${lanes.map((st) => {
+    ${view === 'areas' ? html`<div class="board">${[...AREAS, { id: '', label: 'No area', color: 'var(--gray)', text: 'Pick an area in the task panel.' }].map((ar) => {
+      const items = filtered.filter((t) => (showDone || t.status !== 'done') && (t.area || '') === ar.id).sort((x, y) => String(x.start || x.due || '9999').localeCompare(String(y.start || y.due || '9999')) || sortTasks(x, y));
+      if (!ar.id && !items.length) return null;
+      return html`<section class=${`lane area-lane ${over === 'a:' + ar.id ? 'over' : ''}`}
+        onDragOver=${(e) => { e.preventDefault(); setOver('a:' + ar.id); }} onDragLeave=${(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(null)}
+        onDrop=${(e) => { e.preventDefault(); setOver(null); const t = find('tasks', e.dataTransfer.getData('text/plain'));
+          if (t && (t.area || '') !== ar.id) updateItem(t, (o) => { o.area = ar.id || undefined; o.updated = today(); }, `tasks: ${t.id} area → ${ar.id || 'none'}`, `${t.id} moved to ${ar.label}`); }}>
+        <div class="lane-head"><span class="dot" style=${{ background: ar.color }}></span>${ar.label}<span class="n">${items.length}</span></div>
+        <div class="lane-sub">${ar.text}</div>
+        <div class="lane-cards">${items.map((t) => html`<${TaskCard} key=${t.id} t=${t} showStatus dragging=${dragId === t.id}
+          onOpen=${() => open(t.id)} onDrag=${setDragId} />`)}</div>
+      </section>`; })}</div>`
+    : view === 'board' ? html`<div class="board">${lanes.map((st) => {
       const items = filtered.filter((t) => (t.status || 'backlog') === st.id).sort(sortTasks);
       return html`<section class=${`lane ${over === st.id ? 'over' : ''}`}
         onDragOver=${(e) => { e.preventDefault(); setOver(st.id); }} onDragLeave=${(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(null)}
@@ -72,11 +88,12 @@ export function Tasks({ s, route, Topbar }) {
         <button class="btn ghost sm lane-add" onClick=${() => setCreating({ status: st.id })}><${Icon} name="plus" size=${14} />Add</button>
       </section>`; })}</div>`
     : html`<div class="card"><div class="table-wrap"><table class="t">
-      <thead><tr><th style="width:80px">ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Assignees</th><th>Direction</th><th>Due</th><th>Updated</th></tr></thead>
+      <thead><tr><th style="width:80px">ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Area</th><th>Assignees</th><th>Direction</th><th>Start</th><th>Due</th><th>Updated</th></tr></thead>
       <tbody>${filtered.filter((t) => showDone || t.status !== 'done').sort((a, b) => TASK_STATUS.findIndex((x) => x.id === a.status) - TASK_STATUS.findIndex((x) => x.id === b.status) || sortTasks(a, b)).map((t) => html`
         <tr class="link" onClick=${() => open(t.id)}><td class="idchip">${t.id}</td><td style="font-weight:550">${t.title}</td>
           <td><${StatusPill} list=${TASK_STATUS} value=${t.status} sm /></td><td><span class=${`prio ${t.priority || 'P3'}`}>${t.priority || 'P3'}</span></td>
-          <td><${Avatars} ids=${t.assignees || []} size=${20} /></td><td>${t.direction ? html`<${DirChip} id=${t.direction} />` : null}</td>
+          <td><${AreaChip} id=${t.area} short /></td><td><${Avatars} ids=${t.assignees || []} size=${20} /></td><td>${t.direction ? html`<${DirChip} id=${t.direction} />` : null}</td>
+          <td class="nowrap muted">${fmtDate(t.start)}</td>
           <td class="nowrap" style=${t.due && t.status !== 'done' && daysUntil(t.due) < 0 ? 'color:var(--red);font-weight:600' : ''}>${fmtDate(t.due)}</td>
           <td class="muted nowrap">${ago(t.updated)}</td></tr>`)}</tbody></table></div>
       ${!filtered.length ? html`<${Empty} icon="tasks" title="No tasks match" />` : null}</div>`}
@@ -86,7 +103,7 @@ export function Tasks({ s, route, Topbar }) {
   ${creating ? html`<${NewTask} init=${creating} onClose=${() => { setCreating(null); if (q0.get('new')) location.hash = '#/tasks'; }} />` : null}`;
 }
 
-function TaskCard({ t, onOpen, onDrag, dragging }) {
+function TaskCard({ t, onOpen, onDrag, dragging, showStatus }) {
   const cl = t.checklist || [];
   const late = t.due && t.status !== 'done' && daysUntil(t.due) < 0;
   return html`<article class=${`tcard ${dragging ? 'dragging' : ''}`} draggable="true" onClick=${onOpen}
@@ -94,7 +111,10 @@ function TaskCard({ t, onOpen, onDrag, dragging }) {
     onDragEnd=${() => onDrag(null)}>
     <div class="row"><span class="idchip">${t.id}</span><span class="spacer"></span><span class=${`prio ${t.priority || 'P3'}`}>${t.priority || 'P3'}</span></div>
     <div class="t">${t.title}</div>
+    ${showStatus ? html`<div class="status-line"><span class="dot" style=${{ background: vocab(TASK_STATUS, t.status).color }}></span>${vocab(TASK_STATUS, t.status).label}
+      ${t.start ? html`<span class="muted">· from ${fmtDate(t.start)}</span>` : null}</div>` : null}
     <div class="meta">
+      ${!showStatus && t.area ? html`<${AreaChip} id=${t.area} short />` : null}
       ${t.direction ? html`<span class="tag">${find('directions', t.direction)?.title || t.direction}</span>` : null}
       ${t.due ? html`<span class=${`due ${late ? 'late' : ''}`}><${Icon} name="clock" size=${12} style=${{ verticalAlign: '-2px' }} /> ${fmtDate(t.due)}</span>` : null}
       ${cl.length ? html`<span><${Icon} name="listcheck" size=${12} style=${{ verticalAlign: '-2px' }} /> ${cl.filter((c) => c.done).length}/${cl.length}</span>` : null}
@@ -106,7 +126,7 @@ function TaskCard({ t, onOpen, onDrag, dragging }) {
 function NewTask({ init, onClose }) {
   const { db } = hub.state;
   const me = getMe();
-  const [f, setF] = useState({ title: '', status: init.status || 'todo', priority: 'P2', assignees: me ? [me.id] : [], direction: '', milestone: '', due: '', description: '' });
+  const [f, setF] = useState({ title: '', status: init.status || 'todo', priority: 'P2', assignees: me ? [me.id] : [], area: init.area || '', direction: '', milestone: '', start: '', due: '', description: '' });
   const up = (k) => (v) => setF({ ...f, [k]: v });
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -114,7 +134,7 @@ function NewTask({ init, onClose }) {
     setBusy(true);
     try {
       const t = await createItem('tasks', { title: f.title.trim(), status: f.status, priority: f.priority, assignees: f.assignees,
-        direction: f.direction || undefined, milestone: f.milestone || undefined, due: f.due || undefined, created: today(), updated: today(),
+        area: f.area || undefined, direction: f.direction || undefined, milestone: f.milestone || undefined, start: f.start || undefined, due: f.due || undefined, created: today(), updated: today(),
         description: f.description, checklist: [], experiments: [], links: [], comments: [] }, 'tasks: add {id}');
       onClose(); location.hash = `#/tasks/${t.id}`;
     } finally { setBusy(false); }
@@ -127,8 +147,10 @@ function NewTask({ init, onClose }) {
       <div class="field"><label>Status</label><${Select} value=${f.status} onChange=${up('status')} options=${TASK_STATUS} /></div>
       <div class="field"><label>Priority</label><${Select} value=${f.priority} onChange=${up('priority')} options=${PRIORITIES} /></div>
       <div class="field full"><label>Assignees</label><${PeoplePicker} value=${f.assignees} onChange=${up('assignees')} /></div>
+      <div class="field"><label>Area</label><${Select} value=${f.area} onChange=${up('area')} placeholder="—" options=${AREAS.map((x) => ({ id: x.id, label: x.label }))} /></div>
       <div class="field"><label>Direction</label><${Select} value=${f.direction} onChange=${up('direction')} placeholder="—" options=${db.directions.map((d) => ({ id: d.id, label: d.title }))} /></div>
       <div class="field"><label>Milestone</label><${Select} value=${f.milestone} onChange=${up('milestone')} placeholder="—" options=${db.milestones.map((m) => ({ id: m.id, label: m.title }))} /></div>
+      <div class="field"><label>Start</label><input class="input" type="date" value=${f.start} onInput=${(e) => up('start')(e.target.value)} /></div>
       <div class="field"><label>Due date</label><input class="input" type="date" value=${f.due} onInput=${(e) => up('due')(e.target.value)} /></div>
       <div class="field full"><label>Description</label><${MdEditor} value=${f.description} onInput=${up('description')} rows=${5} /></div>
     </div></${Modal}>`;
@@ -165,8 +187,10 @@ function TaskDrawer({ t, onClose }) {
         style="cursor:pointer;border:1px solid var(--border)" onClick=${() => t.status !== st.id && save((o) => { o.status = st.id; }, `→ ${st.id}`, `Moved to ${st.label}`)}>${st.label}</button>`)}</div>
       <label>Assignees</label><${PeoplePicker} value=${t.assignees || []} onChange=${(v) => save((o) => { o.assignees = v; }, 'assignees')} />
       <label>Priority</label><${Select} className="sm" value=${t.priority || 'P3'} onChange=${field('priority', 'priority')} options=${PRIORITIES} />
+      <label>Area</label><${Select} className="sm" value=${t.area || ''} onChange=${field('area', 'area')} placeholder="—" options=${AREAS.map((x) => ({ id: x.id, label: x.label }))} />
       <label>Direction</label><${Select} className="sm" value=${t.direction || ''} onChange=${field('direction', 'direction')} placeholder="—" options=${db.directions.map((d) => ({ id: d.id, label: d.title }))} />
       <label>Milestone</label><${Select} className="sm" value=${t.milestone || ''} onChange=${field('milestone', 'milestone')} placeholder="—" options=${db.milestones.map((m) => ({ id: m.id, label: `${m.title} (${fmtDate(m.date)})` }))} />
+      <label>Start</label><input class="input sm" type="date" value=${t.start || ''} onChange=${(e) => field('start', 'start date')(e.target.value)} />
       <label>Due</label><input class="input sm" type="date" value=${t.due || ''} onChange=${(e) => field('due', 'due date')(e.target.value)} />
     </div>
 
