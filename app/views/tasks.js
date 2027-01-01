@@ -1,7 +1,7 @@
-import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import { hub, updateItem, createItem, deleteItem, getMe, today, nowIso, find, editUrl } from '../store.js';
+import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
+import { hub, updateItem, createItem, deleteItem, getMe, today, nowIso, find, editUrl } from '../store.js?v=3a00a0c-1798772229';
 import { Icon, Avatar, Avatars, StatusPill, TASK_STATUS, PRIORITIES, fmtDate, ago, daysUntil, Md, MdEditor, Drawer, Modal, Confirm,
-  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu, AREAS, AreaChip, areaOf, vocab } from '../ui.js';
+  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu, AREAS, AreaChip, areaOf, vocab } from '../ui.js?v=3a00a0c-1798772229';
 
 const sortTasks = (a, b) => (a.priority || 'P9').localeCompare(b.priority || 'P9')
   || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.id).localeCompare(String(b.id));

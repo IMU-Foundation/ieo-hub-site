@@ -1,9 +1,9 @@
 // Markdown collections: agent handoffs (personal + shared folders) and meeting notes.
-import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import cfg from '../config.js';
-import { hub, saveDoc, deleteItem, getMe, today, slugify, stringifyFrontMatter, editUrl, repoUrl } from '../store.js';
-import { Icon, Avatar, fmtDate, ago, Md, MdEditor, Modal, Confirm, Empty, IdChip, personName, copyText, Menu, Select } from '../ui.js';
-import { toast } from '../store.js';
+import { html, useState, useMemo } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
+import cfg from '../config.js?v=3a00a0c-1798772229';
+import { hub, saveDoc, deleteItem, getMe, today, slugify, stringifyFrontMatter, editUrl, repoUrl } from '../store.js?v=3a00a0c-1798772229';
+import { Icon, Avatar, fmtDate, ago, Md, MdEditor, Modal, Confirm, Empty, IdChip, personName, copyText, Menu, Select } from '../ui.js?v=3a00a0c-1798772229';
+import { toast } from '../store.js?v=3a00a0c-1798772229';
 
 const HANDOFF_TEMPLATE = `## Summary
 One paragraph: what this session was about and where it ended.

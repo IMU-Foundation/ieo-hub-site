@@ -1,17 +1,17 @@
 // App shell: routing, sidebar, top bar, command palette, sign-in.
-import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js';
-import cfg from './config.js';
-import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme, oauthEnabled, startOAuth } from './store.js';
-import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js';
-import { Overview } from './views/overview.js';
-import { Tasks } from './views/tasks.js';
-import { Experiments } from './views/experiments.js';
-import { Directions } from './views/directions.js';
-import { Decisions } from './views/decisions.js';
-import { Docs } from './views/docs.js';
-import { Roadmap } from './views/roadmap.js';
-import { Team, PersonEditor } from './views/team.js';
-import { Resources } from './views/resources.js';
+import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js?v=3a00a0c-1798772229';
+import cfg from './config.js?v=3a00a0c-1798772229';
+import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme, oauthEnabled, startOAuth } from './store.js?v=3a00a0c-1798772229';
+import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js?v=3a00a0c-1798772229';
+import { Overview } from './views/overview.js?v=3a00a0c-1798772229';
+import { Tasks } from './views/tasks.js?v=3a00a0c-1798772229';
+import { Experiments } from './views/experiments.js?v=3a00a0c-1798772229';
+import { Directions } from './views/directions.js?v=3a00a0c-1798772229';
+import { Decisions } from './views/decisions.js?v=3a00a0c-1798772229';
+import { Docs } from './views/docs.js?v=3a00a0c-1798772229';
+import { Roadmap } from './views/roadmap.js?v=3a00a0c-1798772229';
+import { Team, PersonEditor } from './views/team.js?v=3a00a0c-1798772229';
+import { Resources } from './views/resources.js?v=3a00a0c-1798772229';
 
 function useHub() {
   const [, tick] = useState(0);

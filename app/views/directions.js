@@ -1,7 +1,7 @@
-import { html, useState } from '../vendor/preact-htm.js';
-import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl, slugify } from '../store.js';
+import { html, useState } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
+import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl, slugify } from '../store.js?v=3a00a0c-1798772229';
 import { Icon, Avatar, StatusPill, VARIANT_STATUS, DIR_STATUS, DEC_STATUS, TASK_STATUS, EXP_STATUS, fmtDate, Md, MdEditor, Modal, Confirm, Select, Empty,
-  IdChip, personName, Menu, vocab } from '../ui.js';
+  IdChip, personName, Menu, vocab } from '../ui.js?v=3a00a0c-1798772229';
 
 export function Directions({ s, route, Topbar }) {
   const id = route.parts[1];

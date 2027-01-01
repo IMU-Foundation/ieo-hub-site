@@ -1,8 +1,8 @@
 // Shared UI components.
-import { html, useState, useEffect, useRef, useMemo } from './vendor/preact-htm.js';
-import { marked } from './vendor/marked.js';
-import DOMPurify from './vendor/purify.js';
-import { hub, find, imageUrl } from './store.js';
+import { html, useState, useEffect, useRef, useMemo } from './vendor/preact-htm.js?v=3a00a0c-1798772229';
+import { marked } from './vendor/marked.js?v=3a00a0c-1798772229';
+import DOMPurify from './vendor/purify.js?v=3a00a0c-1798772229';
+import { hub, find, imageUrl } from './store.js?v=3a00a0c-1798772229';
 
 marked.setOptions({ gfm: true, breaks: false });
 

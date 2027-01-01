@@ -1,6 +1,6 @@
-import { html, useState } from '../vendor/preact-htm.js';
-import { hub, updateItem, createItem, deleteItem, editUrl } from '../store.js';
-import { Icon, StatusPill, MS_STATUS, TASK_STATUS, fmtDate, daysUntil, Md, MdEditor, Modal, Confirm, Select, Empty, Avatars, Avatar, Menu, AREAS, AreaChip, areaOf } from '../ui.js';
+import { html, useState } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
+import { hub, updateItem, createItem, deleteItem, editUrl } from '../store.js?v=3a00a0c-1798772229';
+import { Icon, StatusPill, MS_STATUS, TASK_STATUS, fmtDate, daysUntil, Md, MdEditor, Modal, Confirm, Select, Empty, Avatars, Avatar, Menu, AREAS, AreaChip, areaOf } from '../ui.js?v=3a00a0c-1798772229';
 
 export function Roadmap({ s, Topbar }) {
   const { db } = s;
