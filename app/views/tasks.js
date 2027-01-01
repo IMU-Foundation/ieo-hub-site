@@ -46,10 +46,13 @@ export function Tasks({ s, route, Topbar }) {
   return html`
   <${Topbar} crumbs=${[{ label: 'Tasks', href: '#/tasks' }, ...(task ? [{ label: task.id }] : [])]} />
   <div class="page">
-    <div class="page-head"><div><h1>Tasks</h1><p>${view === 'areas' ? 'Tasks grouped into the four research areas plus paper work. Drag a card to move it to another area.' : 'Who is doing what. Drag cards between columns to change status; click a card to edit.'}</p></div>
+    <div class="page-head"><div><h1>Tasks</h1><p>${view === 'areas' ? 'Tasks grouped into the four research areas plus paper work. Drag a card to move it to another area.'
+      : view === 'people' ? 'Each person\'s tasks in the order they happen (by start date). The red line marks today.'
+      : 'Who is doing what. Drag cards between columns to change status; click a card to edit.'}</p></div>
       <span class="spacer"></span>
       <div class="seg"><button class=${view === 'areas' ? 'on' : ''} onClick=${() => setView('areas')}><${Icon} name="compass" size=${14} />Areas</button>
         <button class=${view === 'board' ? 'on' : ''} onClick=${() => setView('board')}><${Icon} name="tasks" size=${14} />Status</button>
+        <button class=${view === 'people' ? 'on' : ''} onClick=${() => setView('people')}><${Icon} name="users" size=${14} />People</button>
         <button class=${view === 'list' ? 'on' : ''} onClick=${() => setView('list')}><${Icon} name="list" size=${14} />List</button></div>
       <button class="btn primary" onClick=${() => setCreating({ status: 'todo' })}><${Icon} name="plus" />New task</button></div>
 
@@ -77,6 +80,7 @@ export function Tasks({ s, route, Topbar }) {
         <div class="lane-cards">${items.map((t) => html`<${TaskCard} key=${t.id} t=${t} showStatus dragging=${dragId === t.id}
           onOpen=${() => open(t.id)} onDrag=${setDragId} />`)}</div>
       </section>`; })}</div>`
+    : view === 'people' ? html`<${PeopleView} db=${db} tasks=${filtered.filter((t) => showDone || t.status !== 'done')} who=${who} me=${me} onOpen=${open} />`
     : view === 'board' ? html`<div class="board">${lanes.map((st) => {
       const items = filtered.filter((t) => (t.status || 'backlog') === st.id).sort(sortTasks);
       return html`<section class=${`lane ${over === st.id ? 'over' : ''}`}
@@ -101,6 +105,56 @@ export function Tasks({ s, route, Topbar }) {
   ${task ? html`<${TaskDrawer} key=${task.id} t=${task} onClose=${close} />` : null}
   ${openId && !task && s.phase === 'ready' ? html`<${Drawer} onClose=${close} head=${html`<b>${openId}</b>`}><${Empty} icon="alert" title="Task not found" /></${Drawer}>` : null}
   ${creating ? html`<${NewTask} init=${creating} onClose=${() => { setCreating(null); if (q0.get('new')) location.hash = '#/tasks'; }} />` : null}`;
+}
+
+const PEOPLE_ORDER = ['xiangfei', 'jiting', 'weisonhuang', 'tina'];
+const dnum = (d) => (d ? Math.round(new Date(d + 'T00:00:00').getTime() / 86400000) : null);
+
+// One column per person; tasks in temporal order (start, then due), with a "today" divider.
+function PeopleView({ db, tasks, who, me, onOpen }) {
+  const people = [...db.people].sort((a, b) => ((PEOPLE_ORDER.indexOf(a.id) + 1) || 99) - ((PEOPLE_ORDER.indexOf(b.id) + 1) || 99));
+  let cols = [...people.map((p) => ({ p, items: tasks.filter((t) => (t.assignees || []).includes(p.id)) })),
+    { p: null, items: tasks.filter((t) => !(t.assignees || []).length) }];
+  const pick = who === '__me' ? me?.id : who;
+  cols = who === '__none' ? cols.filter((c) => !c.p) : pick ? cols.filter((c) => c.p?.id === pick) : cols.filter((c) => c.p || c.items.length);
+  const td = dnum(today());
+  const key = (t) => dnum(t.start) ?? (t.due ? dnum(t.due) - 3 : 1e9);
+  return html`<div class=${`board people-board ${cols.length === 1 ? 'single' : ''}`}>${cols.map(({ p, items }) => {
+    const sorted = [...items].sort((a, b) => key(a) - key(b) || (dnum(a.due) ?? 1e9) - (dnum(b.due) ?? 1e9) || sortTasks(a, b));
+    const dated = sorted.filter((t) => t.start || t.due), undated = sorted.filter((t) => !t.start && !t.due);
+    const cut = dated.findIndex((t) => key(t) > td);
+    const now = dated.filter((t) => t.status !== 'done' && key(t) <= td && (dnum(t.due) ?? td) >= td).length;
+    const rows = [];
+    dated.forEach((t, i) => { if (i === cut) rows.push(html`<div class="ag-today"><span>Today</span></div>`); rows.push(html`<${AgendaItem} key=${t.id} t=${t} td=${td} onOpen=${onOpen} />`); });
+    if (cut < 0 && dated.length) rows.push(html`<div class="ag-today"><span>Today</span></div>`);
+    return html`<section class="lane">
+      <div class="lane-head">${p ? html`<${Avatar} person=${p} size=${22} />` : html`<span class="dot" style="background:var(--gray)"></span>`}
+        ${p ? (p.name || p.id) : 'Unassigned'}<span class="n">${items.length}</span><span class="spacer"></span>
+        ${now ? html`<span class="pill sm accent">${now} now</span>` : null}</div>
+      ${p?.focus ? html`<div class="lane-sub">${p.focus}</div>` : null}
+      <div class="agenda">${rows}
+        ${undated.length ? html`<div class="ag-group">No dates</div>${undated.map((t) => html`<${AgendaItem} key=${t.id} t=${t} td=${td} onOpen=${onOpen} />`)}` : null}
+        ${!items.length ? html`<div class="muted small" style="padding:8px 6px">No tasks.</div>` : null}</div>
+    </section>`; })}</div>`;
+}
+
+function AgendaItem({ t, td, onOpen }) {
+  const a = areaOf(t.area), st = vocab(TASK_STATUS, t.status);
+  const b = dnum(t.start), e = dnum(t.due);
+  const late = e != null && t.status !== 'done' && e < td;
+  const active = t.status !== 'done' && b != null && e != null && b <= td && td <= e;
+  const frac = active ? Math.min(1, Math.max(0, (td - b + 1) / (e - b + 1))) : 0;
+  const range = t.start && t.due ? `${fmtDate(t.start, { month: 'short', day: 'numeric' })} → ${fmtDate(t.due, { month: 'short', day: 'numeric' })}`
+    : t.due ? `due ${fmtDate(t.due, { month: 'short', day: 'numeric' })}` : t.start ? `from ${fmtDate(t.start, { month: 'short', day: 'numeric' })}` : '';
+  return html`<article class=${`ag-item ${t.status === 'done' ? 'done' : ''} ${active ? 'active' : ''}`} style=${{ '--c': a ? a.color : 'var(--gray)' }} onClick=${() => onOpen(t.id)}>
+    <div class="row small"><span class=${`ag-date ${late ? 'late' : ''}`}>${range}${b != null && e != null ? html`<span class="muted"> · ${e - b + 1}d</span>` : null}</span>
+      <span class="spacer"></span><span class=${`prio ${t.priority || 'P3'}`}>${t.priority || 'P3'}</span></div>
+    <div class="t">${t.title}</div>
+    <div class="row small ag-meta"><span class="dot" style=${{ background: st.color }}></span>${st.label}${late ? html`<b style="color:var(--red)"> · late</b>` : null}
+      <span class="muted">· ${t.id}</span><span class="spacer"></span>${a ? html`<${AreaChip} id=${t.area} short />` : null}
+      ${(t.assignees || []).length > 1 ? html`<${Avatars} ids=${t.assignees} size=${18} />` : null}</div>
+    ${active ? html`<div class="ag-prog" title=${`${Math.round(frac * 100)}% of the planned time used`}><i style=${{ width: `${frac * 100}%` }}></i></div>` : null}
+  </article>`;
 }
 
 function TaskCard({ t, onOpen, onDrag, dragging, showStatus }) {
