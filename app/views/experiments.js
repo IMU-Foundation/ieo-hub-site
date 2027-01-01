@@ -1,7 +1,7 @@
-import { html, useState, useMemo } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
-import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl, uploadFigure } from '../store.js?v=3a00a0c-1798772229';
+import { html, useState, useMemo } from '../vendor/preact-htm.js?v=fc9f836-1798772445';
+import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl, uploadFigure } from '../store.js?v=fc9f836-1798772445';
 import { Icon, Avatar, StatusPill, EXP_STATUS, HEADS, fmtDate, Md, MdEditor, Modal, Confirm, Select, Empty, IdChip, DirChip,
-  personName, ResultTable, RepoImage, Lightbox, parseTable, tableToTsv, Menu, TASK_STATUS } from '../ui.js?v=3a00a0c-1798772229';
+  personName, ResultTable, RepoImage, Lightbox, parseTable, tableToTsv, Menu, TASK_STATUS } from '../ui.js?v=fc9f836-1798772445';
 
 const statusColor = (s) => EXP_STATUS.find((x) => x.id === s)?.color || 'var(--gray)';
 

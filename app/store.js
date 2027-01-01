@@ -1,6 +1,6 @@
 // Data layer: reads the hub repository through the GitHub API (or a local snapshot),
 // parses it into collections, and writes changes back as one commit per edit.
-import cfg from './config.js?v=3a00a0c-1798772229';
+import cfg from './config.js?v=fc9f836-1798772445';
 
 const API = 'https://api.github.com';
 const LS = { token: 'ieohub.token', oauth: 'ieohub.oauth', me: 'ieohub.me', cache: 'ieohub.cache.v1', theme: 'ieohub.theme' };

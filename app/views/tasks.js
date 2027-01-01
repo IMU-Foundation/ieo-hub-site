@@ -1,10 +1,15 @@
-import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
-import { hub, updateItem, createItem, deleteItem, getMe, today, nowIso, find, editUrl } from '../store.js?v=3a00a0c-1798772229';
+import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js?v=fc9f836-1798772445';
+import { hub, updateItem, createItem, deleteItem, getMe, today, nowIso, find, editUrl } from '../store.js?v=fc9f836-1798772445';
 import { Icon, Avatar, Avatars, StatusPill, TASK_STATUS, PRIORITIES, fmtDate, ago, daysUntil, Md, MdEditor, Drawer, Modal, Confirm,
-  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu, AREAS, AreaChip, areaOf, vocab } from '../ui.js?v=3a00a0c-1798772229';
+  PeoplePicker, Select, Empty, IdChip, DirChip, personName, Menu, AREAS, AreaChip, areaOf, vocab } from '../ui.js?v=fc9f836-1798772445';
 
 const sortTasks = (a, b) => (a.priority || 'P9').localeCompare(b.priority || 'P9')
   || String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.id).localeCompare(String(b.id));
+
+const SORTS = [{ id: 'due', label: 'Sort: due date' }, { id: 'start', label: 'Sort: start date' }, { id: 'priority', label: 'Sort: priority' }];
+const dkey = (t, k) => String(t[k] || t.due || t.start || '9999');
+const sorter = (by) => by === 'priority' ? sortTasks
+  : (a, b) => dkey(a, by).localeCompare(dkey(b, by)) || dkey(a, by === 'due' ? 'start' : 'due').localeCompare(dkey(b, by === 'due' ? 'start' : 'due')) || sortTasks(a, b);
 
 export function Tasks({ s, route, Topbar }) {
   const { db } = s;
@@ -21,7 +26,10 @@ export function Tasks({ s, route, Topbar }) {
   const [over, setOver] = useState(null);
   const openId = route.parts[1];
   const me = getMe();
+  const [sortBy, setSortBy] = useState(localStorage.getItem('ieohub.tasksort') || 'due');
   useEffect(() => localStorage.setItem('ieohub.taskview', view), [view]);
+  useEffect(() => localStorage.setItem('ieohub.tasksort', sortBy), [sortBy]);
+  const cmp = sorter(sortBy);
 
   const filtered = useMemo(() => db.tasks.filter((t) => {
     if (who === '__me' ? !(t.assignees || []).includes(me?.id) : who === '__none' ? (t.assignees || []).length : who && !(t.assignees || []).includes(who)) return false;
@@ -47,7 +55,7 @@ export function Tasks({ s, route, Topbar }) {
   <${Topbar} crumbs=${[{ label: 'Tasks', href: '#/tasks' }, ...(task ? [{ label: task.id }] : [])]} />
   <div class="page">
     <div class="page-head"><div><h1>Tasks</h1><p>${view === 'areas' ? 'Tasks grouped into the four research areas plus paper work. Drag a card to move it to another area.'
-      : view === 'people' ? 'Each person\'s tasks in the order they happen (by start date). The red line marks today.'
+      : view === 'people' ? 'Each person\'s tasks in time order. The red line marks today.'
       : 'Who is doing what. Drag cards between columns to change status; click a card to edit.'}</p></div>
       <span class="spacer"></span>
       <div class="seg"><button class=${view === 'areas' ? 'on' : ''} onClick=${() => setView('areas')}><${Icon} name="compass" size=${14} />Areas</button>
@@ -63,13 +71,14 @@ export function Tasks({ s, route, Topbar }) {
       <${Select} className="sm" value=${area} onChange=${setArea} placeholder="All areas" options=${AREAS.map((a) => ({ id: a.id, label: a.label }))} />
       <${Select} className="sm" value=${dir} onChange=${setDir} placeholder="All directions" options=${db.directions.map((d) => ({ id: d.id, label: d.title }))} />
       <${Select} className="sm" value=${ms} onChange=${setMs} placeholder="All milestones" options=${db.milestones.map((m) => ({ id: m.id, label: m.title }))} />
+      <${Select} className="sm" value=${sortBy} onChange=${(v) => setSortBy(v || 'due')} options=${SORTS} />
       <label class="row small" style="color:var(--text-2);margin-left:4px"><input type="checkbox" class="check" checked=${showDone} onChange=${(e) => setShowDone(e.target.checked)} />Show done</label>
       ${q0.get('status') ? html`<a class="pill accent link" href="#/tasks">status: ${q0.get('status')} <${Icon} name="x" size=${12} /></a>` : null}
       <span class="spacer"></span><span class="muted small">${filtered.length} tasks</span>
     </div>
 
     ${view === 'areas' ? html`<div class="board">${[...AREAS, { id: '', label: 'No area', color: 'var(--gray)', text: 'Pick an area in the task panel.' }].map((ar) => {
-      const items = filtered.filter((t) => (showDone || t.status !== 'done') && (t.area || '') === ar.id).sort((x, y) => String(x.start || x.due || '9999').localeCompare(String(y.start || y.due || '9999')) || sortTasks(x, y));
+      const items = filtered.filter((t) => (showDone || t.status !== 'done') && (t.area || '') === ar.id).sort(cmp);
       if (!ar.id && !items.length) return null;
       return html`<section class=${`lane area-lane ${over === 'a:' + ar.id ? 'over' : ''}`}
         onDragOver=${(e) => { e.preventDefault(); setOver('a:' + ar.id); }} onDragLeave=${(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(null)}
@@ -80,9 +89,9 @@ export function Tasks({ s, route, Topbar }) {
         <div class="lane-cards">${items.map((t) => html`<${TaskCard} key=${t.id} t=${t} showStatus dragging=${dragId === t.id}
           onOpen=${() => open(t.id)} onDrag=${setDragId} />`)}</div>
       </section>`; })}</div>`
-    : view === 'people' ? html`<${PeopleView} db=${db} tasks=${filtered.filter((t) => showDone || t.status !== 'done')} who=${who} me=${me} onOpen=${open} />`
+    : view === 'people' ? html`<${PeopleView} db=${db} sortBy=${sortBy} cmp=${cmp} tasks=${filtered.filter((t) => showDone || t.status !== 'done')} who=${who} me=${me} onOpen=${open} />`
     : view === 'board' ? html`<div class="board">${lanes.map((st) => {
-      const items = filtered.filter((t) => (t.status || 'backlog') === st.id).sort(sortTasks);
+      const items = filtered.filter((t) => (t.status || 'backlog') === st.id).sort(cmp);
       return html`<section class=${`lane ${over === st.id ? 'over' : ''}`}
         onDragOver=${(e) => { e.preventDefault(); setOver(st.id); }} onDragLeave=${(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(null)}
         onDrop=${(e) => { e.preventDefault(); setOver(null); const t = find('tasks', e.dataTransfer.getData('text/plain')); if (t) setStatus(t, st.id); }}>
@@ -93,7 +102,7 @@ export function Tasks({ s, route, Topbar }) {
       </section>`; })}</div>`
     : html`<div class="card"><div class="table-wrap"><table class="t">
       <thead><tr><th style="width:80px">ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Area</th><th>Assignees</th><th>Direction</th><th>Start</th><th>Due</th><th>Updated</th></tr></thead>
-      <tbody>${filtered.filter((t) => showDone || t.status !== 'done').sort((a, b) => TASK_STATUS.findIndex((x) => x.id === a.status) - TASK_STATUS.findIndex((x) => x.id === b.status) || sortTasks(a, b)).map((t) => html`
+      <tbody>${filtered.filter((t) => showDone || t.status !== 'done').sort(cmp).map((t) => html`
         <tr class="link" onClick=${() => open(t.id)}><td class="idchip">${t.id}</td><td style="font-weight:550">${t.title}</td>
           <td><${StatusPill} list=${TASK_STATUS} value=${t.status} sm /></td><td><span class=${`prio ${t.priority || 'P3'}`}>${t.priority || 'P3'}</span></td>
           <td><${AreaChip} id=${t.area} short /></td><td><${Avatars} ids=${t.assignees || []} size=${20} /></td><td>${t.direction ? html`<${DirChip} id=${t.direction} />` : null}</td>
@@ -111,22 +120,23 @@ const PEOPLE_ORDER = ['xiangfei', 'jiting', 'weisonhuang', 'tina'];
 const dnum = (d) => (d ? Math.round(new Date(d + 'T00:00:00').getTime() / 86400000) : null);
 
 // One column per person; tasks in temporal order (start, then due), with a "today" divider.
-function PeopleView({ db, tasks, who, me, onOpen }) {
+function PeopleView({ db, tasks, who, me, onOpen, sortBy, cmp }) {
   const people = [...db.people].sort((a, b) => ((PEOPLE_ORDER.indexOf(a.id) + 1) || 99) - ((PEOPLE_ORDER.indexOf(b.id) + 1) || 99));
   let cols = [...people.map((p) => ({ p, items: tasks.filter((t) => (t.assignees || []).includes(p.id)) })),
     { p: null, items: tasks.filter((t) => !(t.assignees || []).length) }];
   const pick = who === '__me' ? me?.id : who;
   cols = who === '__none' ? cols.filter((c) => !c.p) : pick ? cols.filter((c) => c.p?.id === pick) : cols.filter((c) => c.p || c.items.length);
   const td = dnum(today());
-  const key = (t) => dnum(t.start) ?? (t.due ? dnum(t.due) - 3 : 1e9);
+  // Today line: by start date it splits started vs upcoming; by due date it splits overdue/finished vs still due.
+  const key = sortBy === 'due' ? (t) => dnum(t.due) ?? dnum(t.start) ?? 1e9 : (t) => dnum(t.start) ?? (t.due ? dnum(t.due) - 3 : 1e9);
   return html`<div class=${`board people-board ${cols.length === 1 ? 'single' : ''}`}>${cols.map(({ p, items }) => {
-    const sorted = [...items].sort((a, b) => key(a) - key(b) || (dnum(a.due) ?? 1e9) - (dnum(b.due) ?? 1e9) || sortTasks(a, b));
+    const sorted = [...items].sort(cmp);
     const dated = sorted.filter((t) => t.start || t.due), undated = sorted.filter((t) => !t.start && !t.due);
-    const cut = dated.findIndex((t) => key(t) > td);
+    const cut = sortBy === 'priority' ? -2 : dated.findIndex((t) => sortBy === 'due' ? key(t) >= td : key(t) > td);
     const now = dated.filter((t) => t.status !== 'done' && key(t) <= td && (dnum(t.due) ?? td) >= td).length;
     const rows = [];
     dated.forEach((t, i) => { if (i === cut) rows.push(html`<div class="ag-today"><span>Today</span></div>`); rows.push(html`<${AgendaItem} key=${t.id} t=${t} td=${td} onOpen=${onOpen} />`); });
-    if (cut < 0 && dated.length) rows.push(html`<div class="ag-today"><span>Today</span></div>`);
+    if (cut === -1 && dated.length) rows.push(html`<div class="ag-today"><span>Today</span></div>`);
     return html`<section class="lane">
       <div class="lane-head">${p ? html`<${Avatar} person=${p} size=${22} />` : html`<span class="dot" style="background:var(--gray)"></span>`}
         ${p ? (p.name || p.id) : 'Unassigned'}<span class="n">${items.length}</span><span class="spacer"></span>
@@ -150,8 +160,8 @@ function AgendaItem({ t, td, onOpen }) {
     <div class="row small"><span class=${`ag-date ${late ? 'late' : ''}`}>${range}${b != null && e != null ? html`<span class="muted"> · ${e - b + 1}d</span>` : null}</span>
       <span class="spacer"></span><span class=${`prio ${t.priority || 'P3'}`}>${t.priority || 'P3'}</span></div>
     <div class="t">${t.title}</div>
-    <div class="row small ag-meta"><span class="dot" style=${{ background: st.color }}></span>${st.label}${late ? html`<b style="color:var(--red)"> · late</b>` : null}
-      <span class="muted">· ${t.id}</span><span class="spacer"></span>${a ? html`<${AreaChip} id=${t.area} short />` : null}
+    <div class="row small ag-meta"><span class="nowrap"><span class="dot" style=${{ background: st.color }}></span> ${st.label}${late ? html`<b style="color:var(--red)"> · late</b>` : null}</span>
+      <span class="muted nowrap">· ${t.id}</span><span class="spacer"></span>${a ? html`<${AreaChip} id=${t.area} short />` : null}
       ${(t.assignees || []).length > 1 ? html`<${Avatars} ids=${t.assignees} size=${18} />` : null}</div>
     ${active ? html`<div class="ag-prog" title=${`${Math.round(frac * 100)}% of the planned time used`}><i style=${{ width: `${frac * 100}%` }}></i></div>` : null}
   </article>`;

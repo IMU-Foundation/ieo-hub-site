@@ -1,6 +1,6 @@
-import { html, useState, useEffect } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
-import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl } from '../store.js?v=3a00a0c-1798772229';
-import { Icon, Avatar, StatusPill, DEC_STATUS, fmtDate, Md, MdEditor, Modal, Confirm, Select, Empty, IdChip, DirChip, personName, Menu } from '../ui.js?v=3a00a0c-1798772229';
+import { html, useState, useEffect } from '../vendor/preact-htm.js?v=fc9f836-1798772445';
+import { hub, updateItem, createItem, deleteItem, getMe, today, find, editUrl } from '../store.js?v=fc9f836-1798772445';
+import { Icon, Avatar, StatusPill, DEC_STATUS, fmtDate, Md, MdEditor, Modal, Confirm, Select, Empty, IdChip, DirChip, personName, Menu } from '../ui.js?v=fc9f836-1798772445';
 
 export function Decisions({ s, route, Topbar }) {
   const { db } = s;

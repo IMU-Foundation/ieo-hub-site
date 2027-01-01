@@ -1,6 +1,6 @@
-import { html, useState } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
-import { updateItem, createItem, deleteItem, slugify } from '../store.js?v=3a00a0c-1798772229';
-import { Icon, Modal, Confirm, Select, Empty, RES_CATEGORIES, Menu } from '../ui.js?v=3a00a0c-1798772229';
+import { html, useState } from '../vendor/preact-htm.js?v=fc9f836-1798772445';
+import { updateItem, createItem, deleteItem, slugify } from '../store.js?v=fc9f836-1798772445';
+import { Icon, Modal, Confirm, Select, Empty, RES_CATEGORIES, Menu } from '../ui.js?v=fc9f836-1798772445';
 
 const CAT_ICON = { Slides: 'image', Code: 'branch', Data: 'table', Cluster: 'activity', Papers: 'file', Docs: 'file', Other: 'link' };
 

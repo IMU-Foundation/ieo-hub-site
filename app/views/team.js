@@ -1,6 +1,6 @@
-import { html, useState } from '../vendor/preact-htm.js?v=3a00a0c-1798772229';
-import { hub, updateItem, createItem, getMe, setMe, slugify, editUrl } from '../store.js?v=3a00a0c-1798772229';
-import { Icon, Avatar, Modal, Select, Empty, ago, TASK_STATUS, StatusPill, Menu } from '../ui.js?v=3a00a0c-1798772229';
+import { html, useState } from '../vendor/preact-htm.js?v=fc9f836-1798772445';
+import { hub, updateItem, createItem, getMe, setMe, slugify, editUrl } from '../store.js?v=fc9f836-1798772445';
+import { Icon, Avatar, Modal, Select, Empty, ago, TASK_STATUS, StatusPill, Menu } from '../ui.js?v=fc9f836-1798772445';
 
 export function Team({ s, Topbar }) {
   const { db } = s;

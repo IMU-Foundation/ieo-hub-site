@@ -1,17 +1,17 @@
 // App shell: routing, sidebar, top bar, command palette, sign-in.
-import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js?v=3a00a0c-1798772229';
-import cfg from './config.js?v=3a00a0c-1798772229';
-import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme, oauthEnabled, startOAuth } from './store.js?v=3a00a0c-1798772229';
-import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js?v=3a00a0c-1798772229';
-import { Overview } from './views/overview.js?v=3a00a0c-1798772229';
-import { Tasks } from './views/tasks.js?v=3a00a0c-1798772229';
-import { Experiments } from './views/experiments.js?v=3a00a0c-1798772229';
-import { Directions } from './views/directions.js?v=3a00a0c-1798772229';
-import { Decisions } from './views/decisions.js?v=3a00a0c-1798772229';
-import { Docs } from './views/docs.js?v=3a00a0c-1798772229';
-import { Roadmap } from './views/roadmap.js?v=3a00a0c-1798772229';
-import { Team, PersonEditor } from './views/team.js?v=3a00a0c-1798772229';
-import { Resources } from './views/resources.js?v=3a00a0c-1798772229';
+import { html, render, useState, useEffect, useMemo, useRef } from './vendor/preact-htm.js?v=fc9f836-1798772445';
+import cfg from './config.js?v=fc9f836-1798772445';
+import { hub, boot, signIn, signOut, refresh, getMe, setMe, updateItem, applyTheme, theme, oauthEnabled, startOAuth } from './store.js?v=fc9f836-1798772445';
+import { Icon, Avatar, Toasts, ago, TASK_STATUS } from './ui.js?v=fc9f836-1798772445';
+import { Overview } from './views/overview.js?v=fc9f836-1798772445';
+import { Tasks } from './views/tasks.js?v=fc9f836-1798772445';
+import { Experiments } from './views/experiments.js?v=fc9f836-1798772445';
+import { Directions } from './views/directions.js?v=fc9f836-1798772445';
+import { Decisions } from './views/decisions.js?v=fc9f836-1798772445';
+import { Docs } from './views/docs.js?v=fc9f836-1798772445';
+import { Roadmap } from './views/roadmap.js?v=fc9f836-1798772445';
+import { Team, PersonEditor } from './views/team.js?v=fc9f836-1798772445';
+import { Resources } from './views/resources.js?v=fc9f836-1798772445';
 
 function useHub() {
   const [, tick] = useState(0);
